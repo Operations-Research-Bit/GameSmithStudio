@@ -1,0 +1,137 @@
+<!-- gamecanvas.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro Game Concept Mapper</title>
+    <script src="https://stripe.com"></script>
+    <style>
+        body { font-family: sans-serif; margin: 0; display: flex; flex-direction: column; height: 100vh; background: #2c3e50; color: white; }
+        header { padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #8b4513; }
+        main { display: flex; flex: 1; overflow: hidden; }
+        #editor { width: 360px; padding: 1.5rem; background: #34495e; border-right: 5px solid #8b4513; display: flex; flex-direction: column; }
+        textarea { flex: 1; padding: 12px; font-family: 'Courier New', monospace; background: #ecf0f1; border-radius: 4px; resize: none; margin-bottom: 1rem; color: #333; font-size: 13px; line-height: 1.5; }
+        #viewer { flex: 1; padding: 2rem; background: #deb887; display: flex; justify-content: center; align-items: center; overflow: auto; }
+        .mermaid-card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 0 20px rgba(0,0,0,0.5); min-width: 500px; color: black; }
+        .controls { display: flex; flex-direction: column; gap: 10px; }
+        button { padding: 12px; cursor: pointer; background: #e67e22; color: white; border: none; border-radius: 5px; font-weight: bold; }
+        button:hover { background: #d35400; }
+        .pro-btn { background: #f1c40f; color: #2c3e50; }
+        .badge { background: #27ae60; padding: 4px 8px; border-radius: 4px; font-size: 0.8rem; display: none; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🎲 Game Designer Pro</h1>
+    <div id="stripe-ui">
+        <span class="badge" id="pro-badge">PRO UNLOCKED</span>
+        <button class="pro-btn" id="upgrade-btn">Upgrade to Pro</button>
+    </div>
+</header>
+
+<main>
+    <section id="editor">
+        <textarea id="input-text">mindmap
+  root((The Quest))
+    Mechanics
+      Dice Roll
+      Card Draft
+    Theme
+      Steampunk
+    Components
+      Board
+      Custom Dice</textarea>
+        <div class="controls">
+            <button id="update-btn">Refresh Visual</button>
+            <button id="save-svg">Save SVG (Standard)</button>
+            <button id="save-pro" style="display:none; background:#8e44ad;">Export 4K PNG (Pro)</button>
+        </div>
+    </section>
+
+    <section id="viewer">
+        <div class="mermaid-card">
+            <div id="graph-container"></div>
+        </div>
+    </section>
+</main>
+
+<script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+
+    // 1. STRIPE & PREMIUM CHECK
+    const isPro = new URLSearchParams(window.location.search).get('success') === 'true';
+    if (isPro) {
+        document.getElementById('pro-badge').style.display = 'inline';
+        document.getElementById('upgrade-btn').style.display = 'none';
+        document.getElementById('save-pro').style.display = 'block';
+    }
+
+    document.getElementById('upgrade-btn').onclick = () => {
+        // Redirect to your Stripe Link or mock success for testing
+        window.location.href = window.location.pathname + "?success=true";
+    };
+
+    // 2. STABLE MERMAID RENDERING
+    mermaid.initialize({ startOnLoad: false, theme: 'forest', securityLevel: 'loose' });
+
+    async function renderMap() {
+        const text = document.getElementById('input-text').value;
+        const container = document.getElementById('graph-container');
+        
+        try {
+            // Step 1: Clear and reset the container
+            container.innerHTML = `<div class="mermaid">${text}</div>`;
+            container.removeAttribute('data-processed');
+            
+            // Step 2: Use the specialized run command for mindmaps
+            await mermaid.run({ nodes: [container.querySelector('.mermaid')] });
+        } catch (e) {
+            console.error("Render failed", e);
+            container.innerHTML = '<p style="color:red">Syntax Error! Check indentation.</p>';
+        }
+    }
+
+    // 3. PREMIUM IMAGE EXPORT
+    document.getElementById('save-pro').onclick = () => {
+        const svg = document.querySelector('#graph-container svg');
+        if (!svg) return;
+
+        const svgData = new XMLSerializer().serializeToString(svg);
+        const canvas = document.createElement("canvas");
+        const ctx = canvas.getContext("2d");
+        const img = new Image();
+
+        // Convert SVG to data URL with correct encoding to avoid "tainted" canvas
+        const svgBlob = new Blob([svgData], {type: 'image/svg+xml;charset=utf-8'});
+        const url = URL.createObjectURL(svgBlob);
+
+        img.onload = () => {
+            canvas.width = img.width * 4; // 4x Resolution
+            canvas.height = img.height * 4;
+            ctx.scale(4, 4);
+            ctx.drawImage(img, 0, 0);
+            
+            const a = document.createElement('a');
+            a.href = canvas.toDataURL("image/png");
+            a.download = 'pro-game-map.png';
+            a.click();
+            URL.revokeObjectURL(url);
+        };
+        img.src = url;
+    };
+
+    document.getElementById('update-btn').onclick = renderMap;
+    document.getElementById('save-svg').onclick = () => {
+        const svg = document.querySelector('#graph-container svg').outerHTML;
+        const blob = new Blob([svg], {type: 'image/svg+xml'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'game-design.svg'; a.click();
+    };
+
+    window.onload = renderMap;
+</script>
+</body>
+</html>
